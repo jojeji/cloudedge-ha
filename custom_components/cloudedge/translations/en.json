@@ -62,7 +62,7 @@
           "battery_keepalive": "When off, the camera ends each live window on its own after about 2 minutes, and the picture freezes for up to a minute while the next window opens.",
           "stream_audio": "Turn off for a video-only stream, for example if playback stalls.",
           "media_sync": "Copies the clips on the cameras' SD cards to Home Assistant as MP4 files. Every download wakes a battery camera.",
-          "media_sync_path": "Files go to <folder>/<camera>/<YYYY-MM-DD>/<HH-MM-SS>.mp4. Below /media they appear in the media browser. The folder must be allowed for Home Assistant (allowlist_external_dirs or a media folder).",
+          "media_sync_path": "Files go to <folder>/<camera>/<YYYY-MM-DD>/<YYYY-MM-DD_HH-MM-SS>.mp4. Below /media they appear in the media browser. The folder must be allowed for Home Assistant (allowlist_external_dirs or a media folder).",
           "media_sync_retention_days": "Older recordings are deleted from the folder, not from the SD card. The scheduled sync looks back as far. 0 keeps them forever (sync then looks back 7 days).",
           "media_sync_on_motion": "The camera is awake after a motion alert anyway: download the new clip and other missing clips of the day right away.",
           "media_sync_interval_hours": "Wake each camera every this many hours and download what is missing, for example clips missed while Home Assistant was offline. 0 turns it off."

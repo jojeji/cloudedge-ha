@@ -29,7 +29,7 @@ def test_file_layout():
     assert folder == "carport_ost"
     assert ms.camera_folder({"name": ""}, "SN-1") == "sn_1"
     assert ms.recording_path("/media/cloudedge", folder, clip) == (
-        "/media/cloudedge/carport_ost/2026-12-16/10-27-33.mp4"
+        "/media/cloudedge/carport_ost/2026-12-16/2026-12-16_10-27-33.mp4"
     )
 
 
@@ -50,7 +50,8 @@ def test_cleanup_deletes_only_old_clip_files(tmp_path):
     kept = root / "carport" / "2026-12-11"
     for folder in (old, kept):
         folder.mkdir(parents=True)
-        (folder / "10-00-00.mp4").write_bytes(b"x")
+        (folder / f"{folder.name}_10-00-00.mp4").write_bytes(b"x")
+    (old / "10-00-01.mp4").write_bytes(b"x")  # time-only name of early builds
     (old / "notes.txt").write_text("not ours")
     other = root / "carport" / "export"
     other.mkdir()
@@ -58,10 +59,10 @@ def test_cleanup_deletes_only_old_clip_files(tmp_path):
 
     removed = ms.cleanup_folder(str(root), 7, date(2026, 12, 17))
 
-    assert removed == 1
-    assert not (old / "10-00-00.mp4").exists()
+    assert removed == 2
+    assert not (old / "2026-12-01_10-00-00.mp4").exists()
     assert (old / "notes.txt").exists()  # folder stays: it is not empty
-    assert (kept / "10-00-00.mp4").exists()
+    assert (kept / "2026-12-11_10-00-00.mp4").exists()
     assert (other / "10-00-00.mp4").exists()
     assert ms.cleanup_folder(str(root), 0, date(2026, 12, 17)) == 0
 

@@ -276,7 +276,7 @@ CloudEdge → Configure**:
 | Option | Default | Meaning |
 | --- | --- | --- |
 | Save SD card recordings | off | Every download wakes a battery camera, so it is off until enabled. |
-| Recordings folder | `/media/cloudedge` | Files go to `<folder>/<camera>/<YYYY-MM-DD>/<HH-MM-SS>.mp4` (camera local time). Below `/media` they show up in **Media → My media**. Other folders must be in `allowlist_external_dirs`. |
+| Recordings folder | `/media/cloudedge` | Files go to `<folder>/<camera>/<YYYY-MM-DD>/<YYYY-MM-DD_HH-MM-SS>.mp4` (camera local time). Below `/media` they show up in **Media → My media**. Other folders must be in `allowlist_external_dirs`. |
 | Keep recordings (days) | 7 | Day folders older than this are deleted from Home Assistant, never from the SD card. 0 keeps them forever. |
 | Save the new clip on motion | on | A motion alert means the camera is awake: shortly after, the new clip is downloaded, together with other missing clips of that day. |
 | Scheduled sync (hours) | 24 | Wakes each camera every this many hours and fetches what is missing within the retention period (7 days when recordings are kept forever, at most 31), for example clips missed while Home Assistant was offline. 0 turns it off. |

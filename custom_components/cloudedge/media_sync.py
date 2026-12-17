@@ -10,7 +10,8 @@ Two triggers, both optional:
   retention window are listed and missing clips are downloaded. This also
   fills gaps left while Home Assistant or the internet was down.
 
-Files: ``<path>/<camera>/<YYYY-MM-DD>/<HH-MM-SS>.mp4`` in camera local time.
+Files: ``<path>/<camera>/<YYYY-MM-DD>/<YYYY-MM-DD_HH-MM-SS>.mp4`` in camera
+local time, so a copied or shared file still carries its date.
 Folders older than the retention period are deleted again. Under ``/media``
 the clips show up in the media browser.
 """
@@ -58,7 +59,8 @@ MAX_SYNC_DAYS = 31
 CLEANUP_INTERVAL = timedelta(hours=6)
 
 _DAY_DIR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_CLIP_FILE = re.compile(r"^\d{2}-\d{2}-\d{2}\.mp4(\.part)?$")
+# Clip files: date and time; the time-only names of the first test build too.
+_CLIP_FILE = re.compile(r"^(\d{4}-\d{2}-\d{2}_)?\d{2}-\d{2}-\d{2}\.mp4(\.part)?$")
 
 
 @dataclass(frozen=True)
@@ -93,7 +95,7 @@ def recording_path(root: str, folder: str, recording: Recording) -> str:
         root,
         folder,
         recording.start.strftime("%Y-%m-%d"),
-        recording.start.strftime("%H-%M-%S") + ".mp4",
+        recording.start.strftime("%Y-%m-%d_%H-%M-%S") + ".mp4",
     )
 
 
