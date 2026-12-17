@@ -51,6 +51,7 @@ BUSY_RETRIES = 10
 # Wake time is battery time: bound what one session downloads.
 MAX_CLIPS_PER_MOTION = 20
 MAX_CLIPS_PER_SYNC = 100
+MAX_FAILURES_IN_A_ROW = 3
 # Without a retention limit the scheduled sync still looks back this far.
 UNLIMITED_RETENTION_SYNC_DAYS = 7
 MAX_SYNC_DAYS = 31
@@ -380,12 +381,25 @@ class MediaSyncManager:
                 if attempt + 1 < attempts and self._stop.wait(MOTION_RETRY_DELAY):
                     return saved
 
+            failures = 0
             for recording in order_downloads(missing, since, limit):
                 if self._stop.is_set():
                     break
-                _open()
                 target = recording_path(root, folder, recording)
-                if session.download(recording, target, audio=self.options.audio):
+                try:
+                    _open()
+                    ok = session.download(recording, target, audio=self.options.audio)
+                except SdPlaybackError as err:
+                    # One clip failing should not cost the others; a fresh
+                    # session often helps. Give up after a few in a row.
+                    failures += 1
+                    _LOGGER.debug("Recording %s of %s failed: %s", recording.key, serial_number, err)
+                    session.close()
+                    if failures >= MAX_FAILURES_IN_A_ROW:
+                        raise
+                    continue
+                failures = 0
+                if ok:
                     saved.append(self._saved_info(device, serial_number, recording, target))
                 else:
                     _LOGGER.debug("No video for recording %s of %s", recording.key, serial_number)

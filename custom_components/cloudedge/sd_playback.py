@@ -57,6 +57,7 @@ PLAYBACK_START = 0x10
 PLAYBACK_SEEK = 0x06
 PLAYBACK_STOP = 0x01
 
+_START_RESEND_AFTER = 6.0
 _START_TAIL = b"\x01\x02"  # sent by the app with start; meaning unknown
 _AUTH_SALT = "meari.p2p.ppcs"
 
@@ -513,9 +514,22 @@ class SdPlaybackSession:
                     self._audio_sink = sound.write if audio else None
                 self._recording.set()
                 try:
-                    mark = self._send(CMD_PLAYBACK, build_playback(PLAYBACK_START, recording.start))
-                    if self._tap.wait(CMD_PLAYBACK_ACK, mark, self._answer_timeout) is None:
-                        raise SdPlaybackError("camera did not acknowledge playback")
+                    start = build_playback(PLAYBACK_START, recording.start)
+                    mark = self._send(CMD_PLAYBACK, start)
+                    begin = time.monotonic()
+                    resent = False
+                    # pycloudedge skips missing KCP segments while no video
+                    # flows, which can drop the acknowledgement: the first
+                    # playback frame confirms the start as well.
+                    while not frames and self._tap.wait(CMD_PLAYBACK_ACK, mark, 0.25) is None:
+                        waited = time.monotonic() - begin
+                        if self._stop_event.is_set() or not self.is_open:
+                            raise SdPlaybackError("P2P session closed")
+                        if not resent and waited > _START_RESEND_AFTER:
+                            self._send(CMD_PLAYBACK, start)
+                            resent = True
+                        elif waited > self._answer_timeout:
+                            raise SdPlaybackError("camera did not acknowledge playback")
                     started = time.monotonic()
                     # Count the clip from its first frame: the camera needs a
                     # moment to seek, and continues with the next clip after.

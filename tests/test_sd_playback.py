@@ -102,6 +102,8 @@ def test_failed_http_answer_raises():
 class FakeKcp:
     """Answers commands like the camera; the streamer thread is simulated."""
 
+    drop_playback_ack = False
+
     def __init__(self, streamer):
         self.streamer = streamer
         self.sent = []
@@ -123,7 +125,8 @@ class FakeKcp:
             self.streamer.deliver(answer)
         elif cmd == sd.CMD_PLAYBACK:
             sub = struct.unpack_from("<I", packet, sd.VVP_HEADER + 4)[0]
-            self.streamer.deliver(vvp_reply(sd.CMD_PLAYBACK_ACK, 0, struct.pack("<III", 12, sub, 0)))
+            if not self.drop_playback_ack:
+                self.streamer.deliver(vvp_reply(sd.CMD_PLAYBACK_ACK, 0, struct.pack("<III", 12, sub, 0)))
             if sub == sd.PLAYBACK_START:
                 self.streamer.playing.set()
 
@@ -201,6 +204,16 @@ def test_session_lists_and_downloads(tmp_path, monkeypatch):
     assert commands[0] == sd.CMD_STOP_LIVE
     assert commands[-2:] == [sd.CMD_PLAYBACK, sd.CMD_PLAYBACK]
     assert client.streamers[0].stop.is_set()
+
+
+def test_first_frame_confirms_playback_when_the_ack_is_lost(tmp_path, monkeypatch):
+    monkeypatch.setattr(FakeKcp, "drop_playback_ack", True)
+    monkeypatch.setattr(sd, "_mux", lambda *args, **kwargs: open(args[3], "wb").write(b"mp4"))
+    client = FakeClient()
+    start = datetime(2026, 12, 16, 10, 27, 33)
+
+    with sd.SdPlaybackSession(client, {"host_key": HOST_KEY}, answer_timeout=2) as session:
+        assert session.download(sd.Recording(start, start.replace(second=34)), str(tmp_path / "c.mp4"), margin=0.2)
 
 
 def test_session_without_login_raises():
