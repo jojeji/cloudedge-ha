@@ -36,7 +36,8 @@ from .const import (
     CONF_PHONE_CODE,
     CONF_REFRESH_INTERVAL,
 )
-from .options import entry_options, stream_options
+from .media_sync import MediaSyncManager
+from .options import entry_options, media_sync_options, stream_options
 from .services import async_setup_services, async_unload_services
 from .stream_bridge import CloudEdgeStreamManager, StreamOptions
 from .auth_recovery import refresh_invalid_session
@@ -88,6 +89,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await coordinator.async_safe_first_refresh()
 
         hass.data[DOMAIN][entry.entry_id] = coordinator
+        coordinator.media_sync = MediaSyncManager(hass, coordinator, media_sync_options(entry))
 
         # Home Assistant does not unload config entries when it stops, and the
         # bridge and MQTT threads are daemons: without this, FFmpeg, the P2P
@@ -95,6 +97,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # restart. Both teardowns block (FFmpeg teardown, bounded worker
         # joins, paho loop join), so keep them off the loop.
         async def _async_stop_transports(_event: Event) -> None:
+            await coordinator.async_stop_media_sync()
             await hass.async_add_executor_job(coordinator._close_mqtt)
             await hass.async_add_executor_job(coordinator.stop_streams)
 
@@ -106,11 +109,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         # Set up services
         await async_setup_services(hass)
+        coordinator.media_sync.async_start()
     except BaseException:
         # Setup aborted, so async_unload_entry will never run for this
         # entry. Stop the transports started during validation, otherwise
         # the MQTT thread and stream bridges outlive the coordinator.
         hass.data[DOMAIN].pop(entry.entry_id, None)
+        with contextlib.suppress(Exception):
+            await coordinator.async_stop_media_sync()
         with contextlib.suppress(Exception):
             await hass.async_add_executor_job(coordinator._close_mqtt)
         with contextlib.suppress(Exception):
@@ -129,6 +135,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         coordinator = hass.data[DOMAIN].pop(entry.entry_id, None)
         if coordinator is not None:
+            await coordinator.async_stop_media_sync()
             # Close, not just stop: a poll still running in the executor
             # must not restart MQTT on this dismissed coordinator.
             await hass.async_add_executor_job(coordinator._close_mqtt)
@@ -220,6 +227,8 @@ class CloudEdgeCoordinator(DataUpdateCoordinator):
         # overlap the next attempt and race on client/session state.
         self._fetch_lock = threading.Lock()
         self._stream_manager = CloudEdgeStreamManager(self, stream_options)
+        # Saves SD card recordings; set by async_setup_entry.
+        self.media_sync: MediaSyncManager | None = None
         self._stream_source_listeners: dict[str, set[Callable[[], None]]] = {}
         
         _LOGGER.info(
@@ -491,6 +500,13 @@ class CloudEdgeCoordinator(DataUpdateCoordinator):
         self.hass.bus.async_fire(
             f"{DOMAIN}_event", {**event, "alarm_image_url": alarm_url}
         )
+        if is_motion and matched_sn is not None and self.media_sync is not None:
+            self.media_sync.async_on_motion(matched_sn)
+
+    async def async_stop_media_sync(self) -> None:
+        """Cancel media sync timers and downloads."""
+        if self.media_sync is not None:
+            await self.media_sync.async_stop()
 
     async def async_wait_for_alarm_image(self, serial: str) -> None:
         """Give a pending download a head start without cancelling it on timeout."""

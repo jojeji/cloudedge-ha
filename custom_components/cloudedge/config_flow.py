@@ -32,6 +32,14 @@ from .const import (
     CONF_BATTERY_KEEPALIVE,
     CONF_BATTERY_MAX_LIVE_MINUTES,
     CONF_STREAM_AUDIO,
+    CONF_MEDIA_SYNC,
+    CONF_MEDIA_SYNC_AUDIO,
+    CONF_MEDIA_SYNC_INTERVAL_HOURS,
+    CONF_MEDIA_SYNC_ON_MOTION,
+    CONF_MEDIA_SYNC_PATH,
+    CONF_MEDIA_SYNC_RETENTION_DAYS,
+    MAX_MEDIA_SYNC_INTERVAL_HOURS,
+    MAX_MEDIA_SYNC_RETENTION_DAYS,
     DEFAULT_REFRESH_INTERVAL,
     DEFAULT_COUNTRY_CODE,
     DEFAULT_PHONE_CODE,
@@ -74,8 +82,27 @@ OPTIONS_SCHEMA = vol.Schema(
         ),
         vol.Required(CONF_BATTERY_KEEPALIVE): bool,
         vol.Required(CONF_STREAM_AUDIO): bool,
+        vol.Required(CONF_MEDIA_SYNC): bool,
+        vol.Required(CONF_MEDIA_SYNC_PATH): str,
+        vol.Required(CONF_MEDIA_SYNC_RETENTION_DAYS): vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=MAX_MEDIA_SYNC_RETENTION_DAYS)
+        ),
+        vol.Required(CONF_MEDIA_SYNC_ON_MOTION): bool,
+        vol.Required(CONF_MEDIA_SYNC_INTERVAL_HOURS): vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=MAX_MEDIA_SYNC_INTERVAL_HOURS)
+        ),
+        vol.Required(CONF_MEDIA_SYNC_AUDIO): bool,
     }
 )
+
+
+def media_sync_path_error(hass: HomeAssistant, path: str) -> str | None:
+    """Return the error key for a media sync folder Home Assistant may not write."""
+    if not os.path.isabs(path):
+        return "media_sync_path_not_absolute"
+    if not hass.config.is_allowed_path(path):
+        return "media_sync_path_not_allowed"
+    return None
 
 
 async def validate_input(hass: HomeAssistant, data: dict[str, Any]) -> dict[str, Any]:
@@ -289,17 +316,27 @@ class OptionsFlowHandler(config_entries.OptionsFlowWithReload):
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Show the options with their current values, then store them."""
+        errors: dict[str, str] = {}
         if user_input is not None:
-            if user_input == entry_options(self.config_entry):
+            user_input[CONF_MEDIA_SYNC_PATH] = os.path.normpath(
+                user_input[CONF_MEDIA_SYNC_PATH].strip()
+            )
+            if user_input[CONF_MEDIA_SYNC] and (
+                error := media_sync_path_error(self.hass, user_input[CONF_MEDIA_SYNC_PATH])
+            ):
+                errors[CONF_MEDIA_SYNC_PATH] = error
+            elif user_input == entry_options(self.config_entry):
                 # Nothing changed: storing the defaults an entry made before
                 # the options holds would still reload it, ending live views.
                 return self.async_create_entry(data=dict(self.config_entry.options))
-            return self.async_create_entry(data=user_input)
+            else:
+                return self.async_create_entry(data=user_input)
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                OPTIONS_SCHEMA, entry_options(self.config_entry)
+                OPTIONS_SCHEMA, user_input or entry_options(self.config_entry)
             ),
+            errors=errors,
         )
 
 

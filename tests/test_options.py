@@ -14,7 +14,12 @@ from homeassistant.core import HomeAssistant
 from custom_components.cloudedge import CloudEdgeCoordinator, async_setup_entry
 from custom_components.cloudedge.config_flow import ConfigFlow
 from custom_components.cloudedge.const import DOMAIN
-from custom_components.cloudedge.options import entry_options, stream_options
+from custom_components.cloudedge.media_sync import MediaSyncOptions
+from custom_components.cloudedge.options import (
+    entry_options,
+    media_sync_options,
+    stream_options,
+)
 from custom_components.cloudedge.stream_bridge import StreamOptions
 
 SETUP_DATA = {
@@ -28,6 +33,12 @@ CHOSEN = {
     "battery_max_live_minutes": 3,
     "battery_keepalive": False,
     "stream_audio": False,
+    "media_sync": False,
+    "media_sync_path": "/media/cameras",
+    "media_sync_retention_days": 3,
+    "media_sync_on_motion": False,
+    "media_sync_interval_hours": 6,
+    "media_sync_audio": False,
 }
 
 
@@ -55,10 +66,18 @@ def test_entry_without_options_protects_battery_cameras_by_default():
         "battery_max_live_minutes": 10,
         "battery_keepalive": True,
         "stream_audio": True,
+        # Saving recordings wakes battery cameras: off until enabled.
+        "media_sync": False,
+        "media_sync_path": "/media/cloudedge",
+        "media_sync_retention_days": 7,
+        "media_sync_on_motion": True,
+        "media_sync_interval_hours": 24,
+        "media_sync_audio": True,
     }
     assert stream_options(entry) == StreamOptions(
         audio=True, battery_keepalive=True, battery_max_live=600.0
     )
+    assert media_sync_options(entry) == MediaSyncOptions()
     assert entry_options(make_entry())["refresh_interval"] == 5
 
 
@@ -68,6 +87,14 @@ def test_chosen_options_replace_the_defaults_and_the_setup_interval():
     assert entry_options(entry) == CHOSEN
     assert stream_options(entry) == StreamOptions(
         audio=False, battery_keepalive=False, battery_max_live=180.0
+    )
+    assert media_sync_options(entry) == MediaSyncOptions(
+        enabled=False,
+        path="/media/cameras",
+        retention_days=3,
+        on_motion=False,
+        interval_hours=6,
+        audio=False,
     )
 
 
@@ -139,6 +166,10 @@ def test_saving_the_options_reloads_the_entry_only_when_they_change(
         {"refresh_interval": 61},
         {"battery_max_live_minutes": -1},
         {"battery_max_live_minutes": 121},
+        {"media_sync_retention_days": -1},
+        {"media_sync_retention_days": 366},
+        {"media_sync_interval_hours": -1},
+        {"media_sync_interval_hours": 169},
     ],
     ids=lambda invalid: "-".join(f"{key}={value}" for key, value in invalid.items()),
 )
@@ -149,6 +180,46 @@ def test_options_form_refuses_values_outside_their_range(invalid):
             form["data_schema"]({**CHOSEN, **invalid})
         # 0 is the documented way to lift the live view limit.
         assert form["data_schema"]({**CHOSEN, "battery_max_live_minutes": 0})
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("path", "allowed", "error"),
+    [
+        ("media/cloudedge", True, "media_sync_path_not_absolute"),
+        ("/config/secrets", False, "media_sync_path_not_allowed"),
+        ("/media/cloudedge/", True, None),
+    ],
+    ids=["relative", "not-allowed", "allowed"],
+)
+def test_options_form_checks_the_recordings_folder(path, allowed, error):
+    async def run():
+        flow = open_options(make_entry())
+        flow.hass.config.is_allowed_path.return_value = allowed
+
+        result = await flow.async_step_init(
+            {**CHOSEN, "media_sync": True, "media_sync_path": path}
+        )
+
+        if error is None:
+            assert result["type"] == "create_entry"
+            assert result["data"]["media_sync_path"] == "/media/cloudedge"
+        else:
+            assert result["type"] == "form"
+            assert result["errors"] == {"media_sync_path": error}
+
+    asyncio.run(run())
+
+
+def test_options_form_ignores_the_folder_while_saving_is_off():
+    async def run():
+        flow = open_options(make_entry())
+        flow.hass.config.is_allowed_path.return_value = False
+
+        result = await flow.async_step_init(dict(CHOSEN))
+
+        assert result["type"] == "create_entry"
 
     asyncio.run(run())
 
@@ -171,6 +242,8 @@ def test_setup_applies_the_options(tmp_path):
         assert coordinator.update_interval == timedelta(minutes=15)
         # Audio is off for every camera of the entry, streaming or not.
         assert coordinator.get_stream_diagnostics("sn")["stream_audio_codec"] is None
+        assert coordinator.media_sync.options == media_sync_options(entry)
+        await coordinator.async_stop_media_sync()
         await hass.async_stop(force=True)
 
     asyncio.run(run())

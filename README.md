@@ -15,6 +15,7 @@ If you find this library useful, consider supporting its development! Your contr
 
 - 🎥 **Camera Integration**: Full camera entity support with device information
 - 📡 **Live Streaming**: Experimental P2P live stream support for supported cameras
+- 💾 **SD Card Recordings**: Save the clips on the cameras' SD cards as MP4 files, on motion and on a schedule (experimental)
 - 📊 **Sensor Monitoring**: Battery levels, WiFi strength, motion sensitivity, and more
 - 🔧 **Device Control**: Switch entities for lights, motion detection, LED status, and notifications
 - � **Complete Parameter Access**: All device parameters exposed as entities (disabled by default)
@@ -107,6 +108,7 @@ To change the options later, open the CloudEdge integration there and select
 | `cloudedge.refresh_device` | Reads one device again from the cloud, or every device when none is given. |
 | `cloudedge.refresh_parameters` | Reads only a device's parameters again. |
 | `cloudedge.get_coordinator_info` | Logs each account's refresh interval, last update and active live streams at INFO level. |
+| `cloudedge.sync_recordings` | Downloads the SD card recordings missing in the recordings folder now, for one camera or all; `days` sets how far back. Returns the number saved per camera. See [SD card recordings](#sd-card-recordings). |
 | `cloudedge.clear_cache` | Deletes the saved CloudEdge session file. The current session goes on; the next login (after a restart, a reload or a rejected session) starts a new one, which logs the account out of the phone app. |
 
 Devices are chosen by `device_name` or `device_id`; Developer Tools →
@@ -263,6 +265,51 @@ type (`exclude: event_types`) in the `recorder` configuration and run
 `recorder.purge` with `apply_filter: true`. Treat logs you have already shared
 as compromised (earlier versions also logged the service output at INFO level),
 and pair the camera again if you published them.
+
+## SD card recordings
+
+Experimental. The integration can copy the clips on a camera's SD card to
+Home Assistant as MP4 files (H.264 video, AAC audio), over the same P2P
+connection as live view. Turn it on under **Settings → Devices & services →
+CloudEdge → Configure**:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| Save SD card recordings | off | Every download wakes a battery camera, so it is off until enabled. |
+| Recordings folder | `/media/cloudedge` | Files go to `<folder>/<camera>/<YYYY-MM-DD>/<HH-MM-SS>.mp4` (camera local time). Below `/media` they show up in **Media → My media**. Other folders must be in `allowlist_external_dirs`. |
+| Keep recordings (days) | 7 | Day folders older than this are deleted from Home Assistant, never from the SD card. 0 keeps them forever. |
+| Save the new clip on motion | on | A motion alert means the camera is awake: shortly after, the new clip is downloaded, together with other missing clips of that day. |
+| Scheduled sync (hours) | 24 | Wakes each camera every this many hours and fetches what is missing within the retention period (7 days when recordings are kept forever, at most 31), for example clips missed while Home Assistant was offline. 0 turns it off. |
+| Camera audio in saved recordings | on | |
+
+Each saved clip fires a `cloudedge_recording_saved` event with
+`serial_number`, `device_name`, `path`, `media_content_id`, `start`, `end`
+and `duration`, for example:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: cloudedge_recording_saved
+actions:
+  - action: persistent_notification.create
+    data:
+      title: "{{ trigger.event.data.device_name }}"
+      message: "Clip saved: {{ trigger.event.data.start }} ({{ trigger.event.data.path }})"
+```
+
+Notes:
+
+- A download takes about as long as the clip plus a few seconds; one sync
+  downloads at most 100 clips per camera, a motion at most 20.
+- While a live view of the camera is open, downloads wait or are skipped
+  (the next scheduled sync fetches them).
+- The camera has no local web or RTSP server: login, waking and the P2P
+  handshake need the CloudEdge cloud. When Home Assistant is in the cameras'
+  network the video itself usually flows directly over the LAN.
+- How it works: the CloudEdge app lists recordings with HTTP requests that
+  travel inside the P2P tunnel (`/devices/record/search_by_month`,
+  `/devices/record/search_by_day`) and controls playback with VVP command
+  `0x131A`. See `custom_components/cloudedge/sd_playback.py`.
 
 ## Status, snapshots and startup
 

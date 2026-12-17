@@ -48,15 +48,30 @@
           "refresh_interval": "Refresh interval (minutes)",
           "battery_max_live_minutes": "Battery cameras: maximum live view time (minutes)",
           "battery_keepalive": "Battery cameras: keep streaming while someone is watching",
-          "stream_audio": "Camera audio in live streams"
+          "stream_audio": "Camera audio in live streams",
+          "media_sync": "Save SD card recordings",
+          "media_sync_path": "Recordings folder",
+          "media_sync_retention_days": "Keep recordings (days)",
+          "media_sync_on_motion": "Save the new clip on motion",
+          "media_sync_interval_hours": "Scheduled sync (hours)",
+          "media_sync_audio": "Camera audio in saved recordings"
         },
         "data_description": {
           "refresh_interval": "How often device status and settings are read from the cloud.",
           "battery_max_live_minutes": "After this time the live view stops and the camera rests: 1 minute at first, doubling up to 1 hour for as long as a viewer stays connected. 0 removes the limit.",
           "battery_keepalive": "When off, the camera ends each live window on its own after about 2 minutes, and the picture freezes for up to a minute while the next window opens.",
-          "stream_audio": "Turn off for a video-only stream, for example if playback stalls."
+          "stream_audio": "Turn off for a video-only stream, for example if playback stalls.",
+          "media_sync": "Copies the clips on the cameras' SD cards to Home Assistant as MP4 files. Every download wakes a battery camera.",
+          "media_sync_path": "Files go to <folder>/<camera>/<YYYY-MM-DD>/<HH-MM-SS>.mp4. Below /media they appear in the media browser. The folder must be allowed for Home Assistant (allowlist_external_dirs or a media folder).",
+          "media_sync_retention_days": "Older recordings are deleted from the folder, not from the SD card. The scheduled sync looks back as far. 0 keeps them forever (sync then looks back 7 days).",
+          "media_sync_on_motion": "The camera is awake after a motion alert anyway: download the new clip and other missing clips of the day right away.",
+          "media_sync_interval_hours": "Wake each camera every this many hours and download what is missing, for example clips missed while Home Assistant was offline. 0 turns it off."
         }
       }
+    },
+    "error": {
+      "media_sync_path_not_absolute": "Enter an absolute path, for example /media/cloudedge.",
+      "media_sync_path_not_allowed": "Home Assistant may not write to this folder. Use a folder below /media or add it to allowlist_external_dirs."
     }
   },
   "entity": {

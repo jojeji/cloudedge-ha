@@ -48,15 +48,30 @@
           "refresh_interval": "Intervallo di aggiornamento (minuti)",
           "battery_max_live_minutes": "Camere a batteria: durata massima della live (minuti)",
           "battery_keepalive": "Camere a batteria: continua a trasmettere finché qualcuno guarda",
-          "stream_audio": "Audio della camera nelle live"
+          "stream_audio": "Audio della camera nelle live",
+          "media_sync": "Salva le registrazioni della scheda SD",
+          "media_sync_path": "Cartella delle registrazioni",
+          "media_sync_retention_days": "Conserva le registrazioni (giorni)",
+          "media_sync_on_motion": "Salva la nuova clip al rilevamento di movimento",
+          "media_sync_interval_hours": "Sincronizzazione programmata (ore)",
+          "media_sync_audio": "Audio della telecamera nelle registrazioni salvate"
         },
         "data_description": {
           "refresh_interval": "Ogni quanto vengono letti dal cloud lo stato e le impostazioni dei dispositivi.",
           "battery_max_live_minutes": "Trascorso questo tempo la live si ferma e la camera riposa: 1 minuto la prima volta, poi il doppio ogni volta, fino a 1 ora, finché un viewer resta collegato. 0 toglie il limite.",
           "battery_keepalive": "Se disattivato, la camera chiude da sola ogni finestra di live dopo circa 2 minuti, e l'immagine resta ferma fino a un minuto mentre si apre la finestra successiva.",
-          "stream_audio": "Disattiva per uno stream solo video, per esempio se la riproduzione si blocca."
+          "stream_audio": "Disattiva per uno stream solo video, per esempio se la riproduzione si blocca.",
+          "media_sync": "Copia le clip delle schede SD delle telecamere in Home Assistant come file MP4. Ogni download risveglia una telecamera a batteria.",
+          "media_sync_path": "I file vanno in <cartella>/<telecamera>/<AAAA-MM-GG>/<HH-MM-SS>.mp4. Sotto /media compaiono nel browser multimediale. La cartella deve essere consentita a Home Assistant (allowlist_external_dirs o una cartella multimediale).",
+          "media_sync_retention_days": "Le registrazioni più vecchie vengono eliminate dalla cartella, non dalla scheda SD. La sincronizzazione programmata guarda indietro altrettanto. 0 le conserva per sempre (la sincronizzazione guarda allora indietro 7 giorni).",
+          "media_sync_on_motion": "Dopo un avviso di movimento la telecamera è comunque sveglia: scarica subito la nuova clip e le altre clip mancanti del giorno.",
+          "media_sync_interval_hours": "Risveglia ogni telecamera ogni tante ore e scarica ciò che manca, ad esempio le clip perse mentre Home Assistant era offline. 0 la disattiva."
         }
       }
+    },
+    "error": {
+      "media_sync_path_not_absolute": "Inserisci un percorso assoluto, ad esempio /media/cloudedge.",
+      "media_sync_path_not_allowed": "Home Assistant non può scrivere in questa cartella. Usa una cartella sotto /media o aggiungila ad allowlist_external_dirs."
     }
   },
   "entity": {

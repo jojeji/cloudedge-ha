@@ -12,6 +12,13 @@ CONF_REFRESH_INTERVAL = "refresh_interval"
 CONF_BATTERY_MAX_LIVE_MINUTES = "battery_max_live_minutes"
 CONF_BATTERY_KEEPALIVE = "battery_keepalive"
 CONF_STREAM_AUDIO = "stream_audio"
+# SD card recordings saved to Home Assistant (media sync)
+CONF_MEDIA_SYNC = "media_sync"
+CONF_MEDIA_SYNC_PATH = "media_sync_path"
+CONF_MEDIA_SYNC_RETENTION_DAYS = "media_sync_retention_days"
+CONF_MEDIA_SYNC_ON_MOTION = "media_sync_on_motion"
+CONF_MEDIA_SYNC_INTERVAL_HOURS = "media_sync_interval_hours"
+CONF_MEDIA_SYNC_AUDIO = "media_sync_audio"
 
 # Default values
 DEFAULT_REFRESH_INTERVAL = 5  # minutes
@@ -21,6 +28,15 @@ DEFAULT_BATTERY_MAX_LIVE_MINUTES = 10  # 0 = no limit
 MAX_BATTERY_MAX_LIVE_MINUTES = 120
 DEFAULT_BATTERY_KEEPALIVE = True
 DEFAULT_STREAM_AUDIO = True
+# Media sync is off until enabled: every download wakes a battery camera.
+DEFAULT_MEDIA_SYNC = False
+DEFAULT_MEDIA_SYNC_PATH = "/media/cloudedge"
+DEFAULT_MEDIA_SYNC_RETENTION_DAYS = 7  # 0 = keep files forever
+MAX_MEDIA_SYNC_RETENTION_DAYS = 365
+DEFAULT_MEDIA_SYNC_ON_MOTION = True
+DEFAULT_MEDIA_SYNC_INTERVAL_HOURS = 24  # 0 = no scheduled sync
+MAX_MEDIA_SYNC_INTERVAL_HOURS = 168
+DEFAULT_MEDIA_SYNC_AUDIO = True
 DEFAULT_COUNTRY_CODE = "US"
 DEFAULT_PHONE_CODE = "+1"
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Save SD card recordings as MP4 files (experimental, off by default): the
+  new clip after a motion alert, missing clips on a schedule, with a
+  configurable folder and retention. New action `cloudedge.sync_recordings`
+  and event `cloudedge_recording_saved`. See the README.
+
 ## 1.7.0
 
 - Add a Last alarm image entity and a `cloudedge_alarm_image_ready` event
